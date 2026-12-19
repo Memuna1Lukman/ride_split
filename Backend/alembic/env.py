@@ -13,7 +13,7 @@ config = context.config
 # '%' must be doubled because Alembic's config parser treats it specially
 config.set_main_option(
     "sqlalchemy.url",
-    sqlalchemy_url(settings.database_url_direct).replace("%", "%%"),
+    sqlalchemy_url(settings.database_url_direct or settings.database_url).replace("%", "%%"),
 )
 
 if config.config_file_name is not None:

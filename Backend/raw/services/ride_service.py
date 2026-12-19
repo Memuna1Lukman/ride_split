@@ -6,6 +6,38 @@ from sqlalchemy.orm import Session
 from .. import models, schemas
 
 
+ALLOWED_RIDE_TRANSITIONS = {
+    models.RideStatus.gathering_passengers: {
+        models.RideStatus.ready_for_matching,
+        models.RideStatus.cancelled,
+    },
+    models.RideStatus.ready_for_matching: {
+        models.RideStatus.matching,
+        models.RideStatus.cancelled,
+    },
+    models.RideStatus.matching: {
+        models.RideStatus.ready_for_matching,
+        models.RideStatus.driver_assigned,
+        models.RideStatus.cancelled,
+    },
+    models.RideStatus.driver_assigned: {
+        models.RideStatus.in_progress,
+    },
+    models.RideStatus.in_progress: {models.RideStatus.completed},
+    models.RideStatus.completed: set(),
+    models.RideStatus.cancelled: set(),
+    models.RideStatus.expired: set(),
+}
+
+
+def ensure_ride_transition(current: models.RideStatus, target: models.RideStatus) -> None:
+    if target not in ALLOWED_RIDE_TRANSITIONS.get(current, set()):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Ride cannot transition from {current.value} to {target.value}",
+        )
+
+
 def create_ride(
     ride: schemas.RideCreate,
     current_user: models.User,

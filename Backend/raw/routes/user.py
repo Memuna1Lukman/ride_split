@@ -13,6 +13,14 @@ router = APIRouter(
 )
 
 
+def ensure_public_registration_role(role: models.Role) -> None:
+    if role == models.Role.admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator accounts are provisioned outside public registration.",
+        )
+
+
 @router.post(
     "/",
     status_code=status.HTTP_201_CREATED,
@@ -22,6 +30,7 @@ def create_user(
     user: schemas.UserCreate,
     db: Session = Depends(get_db)
 ):
+    ensure_public_registration_role(user.role)
     # 1. Validate driver information before touching the database
     if user.role == models.Role.driver:
         if (

@@ -17,6 +17,7 @@ from pydantic import (
 )
 
 from .models import (
+    DriverApprovalStatus,
     DriverStatus,
     InvitationStatus,
     OfferStatus,
@@ -125,6 +126,8 @@ class DriverProfileOut(APIModel):
     vehicle_type: str
     plate_number: str
     capacity: int
+    approval_status: DriverApprovalStatus
+    approved_at: Optional[datetime] = None
     status: DriverStatus
     location_updated_at: Optional[datetime] = None
     version: int
@@ -279,3 +282,14 @@ class PaymentOut(APIModel):
     updated_at: datetime
     paid_at: Optional[datetime] = None
     refunded_at: Optional[datetime] = None
+
+
+class PaymentAttemptOut(APIModel):
+    id: int
+    payment_id: int
+    provider: str
+    provider_attempt_id: Optional[str] = None
+    status: str
+    failure_reason: Optional[str] = None
+    created_at: datetime
+    completed_at: Optional[datetime] = None

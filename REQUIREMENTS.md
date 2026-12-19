@@ -9,6 +9,25 @@
 | **Initial market context** | Ghana |
 | **Currency** | Ghana cedi (GHS) |
 
+## Repository implementation status (December 2026)
+
+Implemented in the current repository: passenger registration and cookie JWT
+sessions; ride creation and invitation responses; PostgreSQL/PostGIS migrations;
+driver applications with administrator-controlled approval; approved-driver
+matching with locked acceptance and seat checks; explicit ride transition guards;
+and post-completion integer-pesewa fare obligations with deterministic rounding.
+
+The UI currently uses authenticated HTTP polling for driver offers and ride
+status. WebSockets, live tracking, live ETAs, and payment-provider execution are
+not implemented. Payment obligations and payment attempts are separate data
+records, but no provider callback can mark an obligation paid. The application
+must not be marketed as cashless or live-tracking until those controls exist.
+
+The open decisions in Section 13 remain open. The current code uses matching as
+the participant-freeze point and checks confirmed participants against vehicle
+seats during acceptance only as a conservative interim behavior; confirm or
+change those rules before treating them as final product policy.
+
 ---
 
 ## 1. Product overview

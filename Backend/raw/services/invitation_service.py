@@ -6,6 +6,11 @@ from sqlalchemy.exc import IntegrityError
 from .. import models, schemas
 
 
+def ensure_ride_capacity(participant_count: int, ride_capacity: int) -> None:
+    if participant_count >= ride_capacity:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This ride is full")
+
+
 
 def create_invitation(
     ride_id:int,
@@ -14,7 +19,15 @@ def create_invitation(
     db:Session
 ):
     # does ride exits
-    ride =db.query(models.Ride).filter(models.Ride.id == ride_id).first()
+    # Serialize invitation creation with acceptance and matching.  The ride
+    # lock makes the status and capacity checks part of the same transaction
+    # that creates the invitation.
+    ride = (
+        db.query(models.Ride)
+        .filter(models.Ride.id == ride_id)
+        .with_for_update()
+        .first()
+    )
     if not ride:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="Ride not Found")
     if ride.status != models.RideStatus.gathering_passengers:
@@ -68,8 +81,7 @@ def create_invitation(
         .filter(models.RideParticipant.ride_id == ride_id)
         .count()
     )
-    if participant_count >= ride.capacity:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail="This ride is full")
+    ensure_ride_capacity(participant_count, ride.capacity)
 
     new_invitation = models.RideInvitation(
         ride_id=ride_id,
@@ -123,8 +135,7 @@ def respond_to_invitation(
             .filter(models.RideParticipant.ride_id == ride.id)
             .count()
         )
-        if participant_count >= ride.capacity:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail="This ride is full")
+        ensure_ride_capacity(participant_count, ride.capacity)
 
         existing_participant = (
             db.query(models.RideParticipant)
