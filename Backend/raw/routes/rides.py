@@ -2,7 +2,7 @@ from typing import List
 from fastapi import HTTPException,status,Depends,APIRouter,Response
 from sqlalchemy.orm import Session
 from .. import models,oauth,schemas
-from ..services import ride_service,invitation_service, driver_matching_service
+from ..services import ride_service,invitation_service, driver_matching_service, fare_service
 from ..database import get_db
 from sqlalchemy import or_
 
@@ -120,6 +120,7 @@ def cancel_ride(
     if ride.status != models.RideStatus.gathering_passengers:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This ride can no longer be cancelled")
 
+    ride_service.ensure_ride_transition(ride.status, models.RideStatus.cancelled)
     ride.status = models.RideStatus.cancelled
     db.commit()
     db.refresh(ride)
@@ -197,3 +198,13 @@ def begin_driver_matching(
 ):
     """Move a passenger's prepared ride into matching and send the first offer."""
     return driver_matching_service.begin_matching(ride_id, current_user, db)
+
+
+@router.post("/{ride_id}/fare", response_model=schemas.RideOut)
+def finalize_ride_fare(
+    ride_id: int,
+    payload: schemas.RideFareFinalize,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(oauth.get_current_user),
+):
+    return fare_service.finalize_fare(ride_id, payload, current_user, db)

@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
+from . import ride_service
 
 
 MATCH_RADIUS_METERS = 5_000
@@ -20,7 +21,15 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def require_driver_profile(current_user: models.User, db: Session, *, lock=False):
+def ensure_vehicle_capacity(confirmed_passengers: int, vehicle_capacity: int) -> None:
+    if confirmed_passengers > vehicle_capacity:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Your vehicle does not have enough passenger seats for this ride.",
+        )
+
+
+def require_driver_profile(current_user: models.User, db: Session, *, lock=False, approved=False):
     if not current_user.is_active or current_user.role != models.Role.driver:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only active drivers can perform this action.")
 
@@ -30,11 +39,13 @@ def require_driver_profile(current_user: models.User, db: Session, *, lock=False
     profile = query.first()
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Driver profile not found.")
+    if approved and profile.approval_status != models.DriverApprovalStatus.approved:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your driver application has not been approved.")
     return profile
 
 
 def update_status(current_user: models.User, payload: schemas.DriverStatusUpdate, db: Session):
-    profile = require_driver_profile(current_user, db, lock=True)
+    profile = require_driver_profile(current_user, db, lock=True, approved=payload.status != models.DriverStatus.offline)
 
     active_ride = db.query(models.Ride.id).filter(
         models.Ride.driver_id == current_user.id,
@@ -98,6 +109,7 @@ def find_nearby_available_drivers(db: Session, pickup_location, excluded_driver_
         ST_Distance(models.DriverProfile.current_location, pickup_location).label("distance_meters"),
     ).filter(
         models.DriverProfile.status == models.DriverStatus.available,
+        models.DriverProfile.approval_status == models.DriverApprovalStatus.approved,
         models.DriverProfile.current_location.isnot(None),
         models.DriverProfile.location_updated_at >= utcnow() - LOCATION_MAX_AGE,
         ST_DWithin(models.DriverProfile.current_location, pickup_location, MATCH_RADIUS_METERS),
@@ -156,25 +168,38 @@ def begin_matching(ride_id: int, current_user: models.User, db: Session):
     if ride.status != models.RideStatus.gathering_passengers:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This ride cannot begin matching in its current state.")
 
+    ride_service.ensure_ride_transition(ride.status, models.RideStatus.ready_for_matching)
+    db.query(models.RideInvitation).filter(
+        models.RideInvitation.ride_id == ride.id,
+        models.RideInvitation.status == models.InvitationStatus.pending,
+    ).update(
+        {models.RideInvitation.status: models.InvitationStatus.expired, models.RideInvitation.responded_at: utcnow()},
+        synchronize_session=False,
+    )
     ride.status = models.RideStatus.ready_for_matching
     db.commit()
     return offer_next_driver(ride.id, db)
 
 
 def respond_to_offer(offer_id: int, response: schemas.DriverOfferRespond, current_user: models.User, db: Session):
-    require_driver_profile(current_user, db)  # validates role before loading an offer
-    offer = db.query(models.DriverOffer).filter(models.DriverOffer.id == offer_id).with_for_update().first()
+    require_driver_profile(current_user, db, approved=True)  # validates role and approval before loading an offer
+    # Lock the shared ride before any offer row. Competing responses otherwise
+    # lock separate offers and can deadlock while expiring the other offers.
+    offer = db.query(models.DriverOffer).filter(models.DriverOffer.id == offer_id).first()
     if not offer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Offer not found.")
     if offer.driver_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This offer belongs to another driver.")
 
-    expire_stale_offers(db, offer.ride_id)
+    ride = db.query(models.Ride).filter(models.Ride.id == offer.ride_id).with_for_update().first()
+    if not ride:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ride not found.")
+    offer = db.query(models.DriverOffer).filter(models.DriverOffer.id == offer_id).with_for_update().first()
+    expire_stale_offers(db, ride.id)
     db.refresh(offer)
     if offer.status != models.OfferStatus.sent:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This offer is no longer available.")
 
-    ride = db.query(models.Ride).filter(models.Ride.id == offer.ride_id).with_for_update().first()
     if response.status == models.OfferStatus.rejected:
         offer.status = models.OfferStatus.rejected
         offer.responded_at = utcnow()
@@ -182,7 +207,7 @@ def respond_to_offer(offer_id: int, response: schemas.DriverOfferRespond, curren
         offer_next_driver(ride.id, db)
         return offer
 
-    profile = require_driver_profile(current_user, db, lock=True)
+    profile = require_driver_profile(current_user, db, lock=True, approved=True)
     active_ride = db.query(models.Ride.id).filter(
         models.Ride.driver_id == current_user.id,
         models.Ride.status.in_((models.RideStatus.driver_assigned, models.RideStatus.in_progress)),
@@ -191,11 +216,16 @@ def respond_to_offer(offer_id: int, response: schemas.DriverOfferRespond, curren
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You are no longer available for this offer.")
     if ride.status != models.RideStatus.matching:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This ride is no longer accepting offers.")
+    confirmed_passenger_count = db.query(models.RideParticipant).filter(
+        models.RideParticipant.ride_id == ride.id,
+    ).count()
+    ensure_vehicle_capacity(confirmed_passenger_count, profile.capacity)
 
     try:
         offer.status = models.OfferStatus.accepted
         offer.responded_at = utcnow()
         ride.driver_id = current_user.id
+        ride_service.ensure_ride_transition(ride.status, models.RideStatus.driver_assigned)
         ride.status = models.RideStatus.driver_assigned
         ride.driver_assigned_at = utcnow()
         profile.status = models.DriverStatus.busy
@@ -225,6 +255,7 @@ def start_ride(ride_id: int, current_user: models.User, db: Session):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the assigned driver can start this ride.")
     if ride.status != models.RideStatus.driver_assigned:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This ride cannot be started in its current state.")
+    ride_service.ensure_ride_transition(ride.status, models.RideStatus.in_progress)
     ride.status = models.RideStatus.in_progress
     ride.started_at = utcnow()
     db.commit()
@@ -241,6 +272,7 @@ def complete_ride(ride_id: int, current_user: models.User, db: Session):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the assigned driver can complete this ride.")
     if ride.status != models.RideStatus.in_progress:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This ride cannot be completed in its current state.")
+    ride_service.ensure_ride_transition(ride.status, models.RideStatus.completed)
     ride.status = models.RideStatus.completed
     ride.completed_at = utcnow()
     profile.status = models.DriverStatus.available

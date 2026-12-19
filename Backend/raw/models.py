@@ -31,6 +31,13 @@ from .database import Base
 class Role(str, enum.Enum):
     passenger = "PASSENGER"
     driver = "DRIVER"
+    admin = "ADMIN"
+
+
+class DriverApprovalStatus(str, enum.Enum):
+    pending = "PENDING"
+    approved = "APPROVED"
+    rejected = "REJECTED"
 
 
 class DriverStatus(str, enum.Enum):
@@ -118,6 +125,13 @@ class User(Base):
         "DriverProfile",
         back_populates="user",
         uselist=False,
+        foreign_keys="DriverProfile.user_id",
+    )
+
+    approved_driver_profiles = relationship(
+        "DriverProfile",
+        back_populates="approved_by",
+        foreign_keys="DriverProfile.approved_by_id",
     )
 
     created_rides = relationship(
@@ -163,6 +177,16 @@ class DriverProfile(Base):
 
     capacity = Column(Integer, nullable=False, default=4)
 
+    approval_status = Column(
+        pg_enum(DriverApprovalStatus, "driver_approval_status"),
+        nullable=False,
+        default=DriverApprovalStatus.pending,
+    )
+
+    approved_at = Column(DateTime(timezone=True), nullable=True)
+
+    approved_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+
     status = Column(
         pg_enum(DriverStatus, "driver_status"),
         nullable=False,
@@ -188,6 +212,13 @@ class DriverProfile(Base):
     user = relationship(
         "User",
         back_populates="driver_profile",
+        foreign_keys=[user_id],
+    )
+
+    approved_by = relationship(
+        "User",
+        back_populates="approved_driver_profiles",
+        foreign_keys=[approved_by_id],
     )
 
     __mapper_args__ = {
@@ -651,12 +682,38 @@ class Payment(Base):
         back_populates="payments",
     )
 
+    attempts = relationship(
+        "PaymentAttempt",
+        back_populates="payment",
+        cascade="all, delete-orphan",
+    )
+
     __table_args__ = (
         CheckConstraint(
             "amount_pesewas > 0",
             name="ck_payment_amount_positive",
         ),
     )
+
+
+class PaymentAttempt(Base):
+    __tablename__ = "payment_attempts"
+
+    id = Column(Integer, primary_key=True)
+    payment_id = Column(
+        Integer,
+        ForeignKey("payments.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider = Column(String(50), nullable=False)
+    provider_attempt_id = Column(String(255), nullable=True, unique=True)
+    status = Column(String(30), nullable=False, default="STARTED")
+    failure_reason = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    payment = relationship("Payment", back_populates="attempts")
 
 
 # ============================================================

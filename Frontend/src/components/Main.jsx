@@ -150,19 +150,19 @@ export default function Main() {
         </div>
       </section>
 
-      {/* 3. Section Three: Live Map & Dispatch Preview */}
+      {/* 3. Section Three: Dispatch Preview */}
       <section className="w-full px-4 sm:px-8 lg:px-16 py-20 sm:py-28 bg-neutral-900/40 backdrop-blur-md border-t border-white/10">
         <div className="max-w-7xl mx-auto space-y-14 sm:space-y-16">
           {/* Section Heading */}
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="inline-block text-xs sm:text-sm font-bold tracking-widest uppercase text-lime-200">
-              Live Map &amp; Dispatch
+              Dispatch preview
             </span>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white">
-              Real-Time Matching on Live Maps
+              Location-aware matching, refreshed by polling
             </h2>
             <p className="text-sm sm:text-base text-neutral-300">
-              PostGIS geospatial queries and live WebSockets match you with nearby drivers instantly with zero double-booking.
+              PostGIS geospatial queries help find nearby approved drivers. The MVP refreshes offers over authenticated HTTP; WebSockets and live trip tracking are planned, not shipped.
             </p>
           </div>
 
@@ -180,7 +180,7 @@ export default function Main() {
                 </div>
                 <div className="flex items-center gap-2 font-mono text-[11px] text-lime-200">
                   <span className="size-2 rounded-full bg-lime-300 animate-pulse" />
-                  <span>STREAMING WEBSOCKETS</span>
+                  <span>HTTP POLLING</span>
                 </div>
               </div>
 
@@ -188,7 +188,7 @@ export default function Main() {
               <div className="relative rounded-2xl overflow-hidden border border-white/10 bg-neutral-950">
                 <img
                   src={mapPreview}
-                  alt="Live Dispatch Route Map"
+                  alt="Dispatch route preview"
                   className="w-full h-72 sm:h-96 lg:h-105 object-cover filter brightness-95"
                 />
 
@@ -266,7 +266,7 @@ export default function Main() {
                   <div>
                     <h3 className="text-base font-bold text-white mb-1">Live Coordinates Streaming</h3>
                     <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
-                      Native WebSockets deliver smooth real-time driver coordinates and ETAs right to your screen.
+                      The driver workspace refreshes offers and ride status over authenticated HTTP. Live coordinates and ETAs are not part of this MVP.
                     </p>
                   </div>
                 </div>
@@ -302,9 +302,9 @@ export default function Main() {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
                   </svg>
                 </div>
-                <h3 className="text-lg font-bold text-white mb-2">Verified Profiles</h3>
+                <h3 className="text-lg font-bold text-white mb-2">Approval workflow</h3>
                 <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
-                  Rigorous government ID verification and driver history checks prior to accessing the platform.
+                  Driver applications are recorded and require administrator approval before a driver can go online or accept a ride.
                 </p>
               </div>
             </div>
@@ -318,9 +318,9 @@ export default function Main() {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
                   </svg>
                 </div>
-                <h3 className="text-lg font-bold text-white mb-2">Live Trip Sharing</h3>
+                <h3 className="text-lg font-bold text-white mb-2">Clear ride status</h3>
                 <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
-                  Share your live vehicle coordinates and trip progress with loved ones in a single tap.
+                  Passengers and drivers can see the ride lifecycle supported by the MVP. Live trip sharing is not currently available.
                 </p>
               </div>
             </div>
@@ -333,9 +333,9 @@ export default function Main() {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
                   </svg>
                 </div>
-                <h3 className="text-lg font-bold text-white mb-2">Cashless Payments</h3>
+                <h3 className="text-lg font-bold text-white mb-2">Transparent fare split</h3>
                 <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
-                  No awkward cash calculations. Fares are securely divided and processed automatically via app.
+                  Final fares can be divided deterministically into integer pesewas. Payment-provider execution is intentionally not enabled yet.
                 </p>
               </div>
             </div>
@@ -348,9 +348,9 @@ export default function Main() {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
                   </svg>
                 </div>
-                <h3 className="text-lg font-bold text-white mb-2">Two-Way Ratings</h3>
+                <h3 className="text-lg font-bold text-white mb-2">Operational controls</h3>
                 <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
-                  Mutual rider and driver reviews ensure an accountability-first community with high standards.
+                  Capacity checks, approval checks, and database constraints protect the core ride workflow. Ratings are planned, not implemented.
                 </p>
               </div>
             </div>

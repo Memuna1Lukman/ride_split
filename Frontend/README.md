@@ -1,16 +1,35 @@
-# React + Vite
+# Ride Split frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React/Vite client for the Ride Split Ghana MVP. The current driver experience
+uses authenticated HTTP polling for offers and ride status; WebSockets and live
+driver tracking are not implemented.
 
-Currently, two official plugins are available:
+## Local development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Start the backend services from `Backend/`:
 
-## React Compiler
+   ```bash
+   cp .env.example .env
+   docker compose up --build
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+2. In this directory, install dependencies and configure the API URL:
 
-## Expanding the ESLint configuration
+   ```bash
+   npm ci
+   cp .env.example .env
+   npm run dev
+   ```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+`VITE_API_BASE_URL` defaults to `http://localhost:8000`. A Mapbox public token
+is optional; the map falls back to its built-in preview without one.
+
+## Verification
+
+```bash
+npm run lint
+npm run build
+```
+
+The browser stores only a cached profile for display. Authentication is held in
+an HTTP-only backend cookie, and the frontend does not store payment details.
