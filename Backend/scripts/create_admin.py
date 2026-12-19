@@ -4,6 +4,7 @@ import argparse
 import getpass
 import sys
 
+from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy.exc import IntegrityError
 
 from raw import models, utils
@@ -32,6 +33,11 @@ def main() -> int:
     db = SessionLocal()
     try:
         normalized_email = args.email.strip().lower()
+        try:
+            normalized_email = str(TypeAdapter(EmailStr).validate_python(normalized_email))
+        except ValidationError:
+            print("Invalid administrator email address.", file=sys.stderr)
+            return 2
         if db.query(models.User).filter(
             (models.User.email == normalized_email) | (models.User.phone == args.phone.strip())
         ).first():

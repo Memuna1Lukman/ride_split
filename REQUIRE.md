@@ -43,7 +43,11 @@ features.
 
 ```bash
 cd Backend
-docker compose up --build
+cp .env.example .env
+# Replace SECRET_KEY with a random value of at least 32 characters.
+python3 -m venv venv
+./venv/bin/pip install -r requirements.txt
+docker compose up -d --build
 
 cd ../Frontend
 npm ci
@@ -51,12 +55,16 @@ cp .env.example .env
 npm run dev
 ```
 
-Compose starts PostGIS and Redis, retries Alembic migrations briefly during
+Compose starts PostGIS and Redis in the background, retries Alembic migrations briefly during
 database startup, and serves the API on `http://localhost:8000`. For host-side
 backend work, create `Backend/.env` from `Backend/.env.example`; never commit
 that file or real credentials. Redis is required for login rate limiting; if it
 is unavailable, login fails closed with a temporary-service error rather than
 silently disabling the limiter.
+
+Apply migrations and replace all API replicas together. Do not run an older API
+binary against this schema after provisioning administrators: older binaries do
+not understand the `ADMIN` role or the driver-approval workflow.
 
 Administrator provisioning is intentionally not a public API operation. After
 the database is running, provision an administrator interactively from the
@@ -77,7 +85,7 @@ terminal/session used for provisioning.
 ## Checks
 
 ```bash
-cd Backend && ./venv/bin/python -m pytest
+cd Backend && TEST_DATABASE_URL=postgresql+psycopg://dispatch:dispatch@localhost:15432/dispatch_test ./venv/bin/python -m pytest
 cd ../Frontend && npm run lint && npm run build
 ```
 
@@ -86,10 +94,10 @@ CI runs those backend tests and frontend checks on pushes and pull requests.
 ## Decisions still required
 
 The PRD in `REQUIREMENTS.md` remains the authority for unresolved product
-choices. Before expanding the affected behavior, decide the participant-freeze
-status, whether vehicle capacity uses ride maximum or confirmed passengers,
+choices. Before expanding the affected behavior, decide whether vehicle
+capacity uses ride maximum or confirmed passengers,
 cancellation rules, payment timing/provider, and whether fare splitting is
-post-trip only or estimated and reconciled. The current code freezes pending
-invitations when matching begins and checks confirmed passengers against the
-vehicle at acceptance as a conservative interim rule; it should be confirmed
-before launch.
+post-trip only or estimated and reconciled. The participant list freezes when
+matching begins: pending invitations expire and confirmed non-creators cannot
+leave after that point. Vehicle checks use confirmed passengers at acceptance
+as a conservative interim rule and should be confirmed before launch.

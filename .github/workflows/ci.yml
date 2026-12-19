@@ -26,6 +26,7 @@ jobs:
         working-directory: Backend
     env:
       TEST_DATABASE_URL: postgresql+psycopg://dispatch:dispatch@localhost:5432/dispatch_test
+      SECRET_KEY: ci-only-test-secret-change-this-value-1234567890
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

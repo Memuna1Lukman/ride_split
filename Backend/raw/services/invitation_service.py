@@ -105,26 +105,31 @@ def respond_to_invitation(
     current_user:models.User,
     db:Session
 ):
-    invitation_exist = db.query(models.RideInvitation).filter(
-       models.RideInvitation.id == invitation_id
-    ).with_for_update().first()
-    if not invitation_exist:
+    invitation = db.query(models.RideInvitation).filter(
+        models.RideInvitation.id == invitation_id
+    ).first()
+    if not invitation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="Ride not found")
-    # confirm the invited person is the current user
-
-    if current_user.id != invitation_exist.invitee_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail="You are not allowed")
-    if invitation_exist.status != models.InvitationStatus.pending:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail="Invitation has already been answered")
-
     ride = (
         db.query(models.Ride)
-        .filter(models.Ride.id == invitation_exist.ride_id)
+        .filter(models.Ride.id == invitation.ride_id)
         .with_for_update()
         .first()
     )
     if not ride:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="Ride not found")
+
+    # Matching locks the ride before expiring invitations. Acquire the same
+    # locks in that order here, then re-read the invitation under lock.
+    invitation_exist = db.query(models.RideInvitation).filter(
+        models.RideInvitation.id == invitation_id
+    ).with_for_update().first()
+    if not invitation_exist:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="Ride not found")
+    if current_user.id != invitation_exist.invitee_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail="You are not allowed")
+    if invitation_exist.status != models.InvitationStatus.pending:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail="Invitation has already been answered")
 
     if response.status == models.InvitationStatus.accepted:
         if ride.status != models.RideStatus.gathering_passengers:

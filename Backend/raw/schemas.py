@@ -165,7 +165,7 @@ class RideStatusUpdate(BaseModel):
 
 
 class RideFareFinalize(BaseModel):
-    final_fare_pesewas: Pesewas
+    final_fare_pesewas: int = Field(ge=0, le=2_147_483_647)
     currency: str = Field(default="GHS", min_length=3, max_length=3)
 
     @field_validator("currency")

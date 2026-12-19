@@ -20,6 +20,7 @@ const OFFLINE = 'OFFLINE'
 export default function DriverModePage() {
   const { user } = useAuth()
 
+  if (user?.role === 'ADMIN') return <DriverAccessDenied />
   if (user?.role !== 'DRIVER') return <DriverOnboarding />
   return <DriverWorkspace />
 }
@@ -157,7 +158,7 @@ function DriverWorkspace() {
           <button
             type="button"
             onClick={setAvailability}
-            disabled={!isApproved || busy === 'availability' || loading}
+            disabled={(!isApproved && !isOnline) || busy === 'availability' || loading}
             className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-200 ${isOnline ? 'border border-lime-200/30 bg-lime-200/10 text-lime-100 hover:bg-lime-200/20' : 'bg-lime-200 text-neutral-950 hover:bg-lime-300'} disabled:cursor-not-allowed disabled:opacity-50`}
           >
             <Power className="size-4" aria-hidden="true" />
@@ -213,6 +214,17 @@ function DriverWorkspace() {
             </section>
           </aside>
         </div>
+      </main>
+    </div>
+  )
+}
+
+function DriverAccessDenied() {
+  return (
+    <div className="min-h-screen bg-neutral-950 px-4 py-24 text-white">
+      <main className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-neutral-900/70 p-8">
+        <h1 className="text-2xl font-bold">Driver mode unavailable</h1>
+        <p className="mt-3 text-sm leading-6 text-neutral-400">Administrator accounts cannot submit driver applications.</p>
       </main>
     </div>
   )
