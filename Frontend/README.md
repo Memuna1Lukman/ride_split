@@ -10,7 +10,7 @@ driver tracking are not implemented.
 
    ```bash
    cp .env.example .env
-   docker compose up --build
+   docker compose up -d --build
    ```
 
 2. In this directory, install dependencies and configure the API URL:
@@ -21,8 +21,10 @@ driver tracking are not implemented.
    npm run dev
    ```
 
-`VITE_API_BASE_URL` defaults to `http://localhost:8000`. A Mapbox public token
-is optional; the map falls back to its built-in preview without one.
+`VITE_API_URL` defaults to `http://localhost:8000` and is the supported API
+configuration used by all clients. Ride creation requires a valid
+`VITE_MAPBOX_ACCESS_TOKEN`: place search and route calculation must succeed. See
+`src/pages/RideRequestPage.jsx` for this behavior.
 
 ## Verification
 

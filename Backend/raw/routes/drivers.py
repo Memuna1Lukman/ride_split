@@ -22,6 +22,8 @@ def apply_as_driver(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your account is not active.")
     if current_user.role == models.Role.driver:
         return driver_matching_service.require_driver_profile(current_user, db)
+    if current_user.role != models.Role.passenger:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only passenger accounts can apply as drivers.")
 
     profile = models.DriverProfile(
         user_id=current_user.id,
@@ -67,7 +69,7 @@ def my_pending_offers(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(oauth.get_current_user),
 ):
-    driver_matching_service.require_driver_profile(current_user, db)
+    driver_matching_service.require_driver_profile(current_user, db, approved=True)
     stale_ride_ids = driver_matching_service.expire_stale_offers(db)
     db.commit()
     # A timed-out offer must release the ride to the next candidate. Lock each

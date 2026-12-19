@@ -2,7 +2,7 @@
 
 Run only against a disposable, dedicated Postgres/PostGIS database:
 
-    TEST_DATABASE_URL=postgresql+psycopg://dispatch:dispatch@localhost:5432/dispatch_test \
+    TEST_DATABASE_URL=postgresql+psycopg://dispatch:dispatch@localhost:15432/dispatch_test \
       ./venv/bin/python -m pytest -m integration
 
 The test drops and recreates all application tables in that database. Never

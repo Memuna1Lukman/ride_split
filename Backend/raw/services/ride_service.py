@@ -38,6 +38,14 @@ def ensure_ride_transition(current: models.RideStatus, target: models.RideStatus
         )
 
 
+def ensure_participant_can_leave(ride: models.Ride) -> None:
+    if ride.status != models.RideStatus.gathering_passengers:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The participant list is frozen once matching begins.",
+        )
+
+
 def create_ride(
     ride: schemas.RideCreate,
     current_user: models.User,

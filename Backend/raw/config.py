@@ -16,7 +16,7 @@ def sqlalchemy_url(url: str) -> str:
 class Settings(BaseSettings):
     database_url: str = "postgresql://dispatch:dispatch@localhost:5432/dispatch"
     database_url_direct: str = ""
-    secret_key: str = "dev-only-change-me"
+    secret_key: str = Field(min_length=32)
     algorithm: str = "HS256"
     access_token_expire_minutes: int = Field(default=30, ge=5, le=1440)
     app_env: str = "development"

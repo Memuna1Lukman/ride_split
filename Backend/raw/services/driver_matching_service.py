@@ -116,7 +116,7 @@ def find_nearby_available_drivers(db: Session, pickup_location, excluded_driver_
     )
     if excluded_driver_ids:
         query = query.filter(models.DriverProfile.user_id.notin_(excluded_driver_ids))
-    return query.order_by("distance_meters").all()
+    return query.order_by("distance_meters").with_for_update().all()
 
 
 def offer_next_driver(ride_id: int, db: Session):

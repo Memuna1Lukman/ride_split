@@ -20,7 +20,10 @@ def upgrade() -> None:
     op.execute("ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'ADMIN'")
     approval_status = sa.Enum("PENDING", "APPROVED", "REJECTED", name="driver_approval_status")
     approval_status.create(op.get_bind(), checkfirst=True)
-    op.add_column("driver_profiles", sa.Column("approval_status", approval_status, nullable=True))
+    op.add_column(
+        "driver_profiles",
+        sa.Column("approval_status", approval_status, server_default="PENDING", nullable=True),
+    )
     op.add_column("driver_profiles", sa.Column("approved_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("driver_profiles", sa.Column("approved_by_id", sa.Integer(), nullable=True))
     op.execute("UPDATE driver_profiles SET approval_status = 'PENDING' WHERE approval_status IS NULL")
@@ -33,6 +36,31 @@ def upgrade() -> None:
         ["id"],
         ondelete="SET NULL",
     )
+    op.execute("""
+        CREATE FUNCTION ensure_approved_driver_assignment() RETURNS trigger AS $$
+        BEGIN
+            IF NEW.driver_id IS NOT NULL
+               AND (
+                   TG_OP = 'INSERT'
+                   OR NEW.driver_id IS DISTINCT FROM OLD.driver_id
+                   OR NEW.status = 'DRIVER_ASSIGNED'
+               )
+               AND NOT EXISTS (
+                   SELECT 1
+                   FROM driver_profiles
+                   WHERE user_id = NEW.driver_id
+                     AND approval_status = 'APPROVED'
+               ) THEN
+                RAISE EXCEPTION 'driver must be approved before assignment';
+            END IF;
+            RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql;
+
+        CREATE TRIGGER rides_require_approved_driver
+        BEFORE INSERT OR UPDATE OF driver_id, status ON rides
+        FOR EACH ROW EXECUTE FUNCTION ensure_approved_driver_assignment();
+    """)
 
     op.create_table(
         "payment_attempts",
@@ -51,6 +79,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER IF EXISTS rides_require_approved_driver ON rides")
+    op.execute("DROP FUNCTION IF EXISTS ensure_approved_driver_assignment()")
     op.drop_index("ix_payment_attempts_payment_id", table_name="payment_attempts")
     op.drop_table("payment_attempts")
     op.drop_constraint("fk_driver_profiles_approved_by", "driver_profiles", type_="foreignkey")

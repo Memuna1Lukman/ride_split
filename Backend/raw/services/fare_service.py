@@ -29,6 +29,8 @@ def finalize_fare(
     current_user: models.User,
     db: Session,
 ):
+    if not current_user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your account is not active")
     ride = db.query(models.Ride).filter(models.Ride.id == ride_id).with_for_update().first()
     if not ride:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ride not found")
@@ -36,6 +38,9 @@ def finalize_fare(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the assigned driver or an administrator can finalize the fare")
     if ride.status != models.RideStatus.completed:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Fare can only be finalized after the ride is completed")
+    currency = payload.currency.strip().upper()
+    if len(currency) != 3:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Currency must be a three-letter code")
 
     existing_obligations = (
         db.query(models.Payment)
@@ -44,7 +49,11 @@ def finalize_fare(
         .all()
     )
     if existing_obligations:
-        ensure_fare_is_immutable(ride.final_fare_pesewas, ride.currency, payload)
+        ensure_fare_is_immutable(
+            ride.final_fare_pesewas,
+            ride.currency,
+            payload.model_copy(update={"currency": currency}),
+        )
         return ride
 
     participants = (
@@ -61,13 +70,13 @@ def finalize_fare(
 
     shares = split_equal_fare(payload.final_fare_pesewas, [participant.id for participant in participants])
     ride.final_fare_pesewas = payload.final_fare_pesewas
-    ride.currency = payload.currency
+    ride.currency = currency
     for participant in participants:
         participant.fare_share_pesewas = shares[participant.id]
         db.add(models.Payment(
             participant_id=participant.id,
             amount_pesewas=shares[participant.id],
-            currency=payload.currency,
+            currency=currency,
             status=models.PaymentStatus.pending,
         ))
     db.commit()
