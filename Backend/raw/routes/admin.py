@@ -10,7 +10,7 @@ from ..database import get_db
 router = APIRouter(tags=["Administration"], prefix="/admin")
 
 
-@router.get("/drivers", response_model=list[schemas.DriverProfileOut])
+@router.get("/drivers", response_model=list[schemas.DriverApplicantOut])
 def list_driver_applications(
     approval_status: models.DriverApprovalStatus | None = None,
     db: Session = Depends(get_db),

@@ -7,6 +7,7 @@ import {
   completeDriverRide,
   finalizeDriverRideFare,
   getDriverActiveRides,
+  getDriverPendingFares,
   getDriverOffers,
   getDriverProfile,
   respondToDriverOffer,
@@ -35,20 +36,22 @@ function DriverWorkspace() {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [locationError, setLocationError] = useState('')
-  const [completedRide, setCompletedRide] = useState(null)
-  const [finalFare, setFinalFare] = useState('')
+  const [pendingFares, setPendingFares] = useState({})
+  const [fareInputs, setFareInputs] = useState({})
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
     try {
-      const [nextProfile, nextOffers, activeRides] = await Promise.all([
+      const [nextProfile, nextOffers, activeRides, pendingFareRides] = await Promise.all([
         getDriverProfile(),
         getDriverOffers(),
         getDriverActiveRides(),
+        getDriverPendingFares(),
       ])
       setProfile(nextProfile)
       setOffers(nextOffers)
       setRides(Object.fromEntries(activeRides.map((ride) => [ride.id, ride])))
+      setPendingFares(Object.fromEntries(pendingFareRides.map((ride) => [ride.id, ride])))
       setError('')
     } catch (loadError) {
       setError(loadError.message || 'Could not load the driver workspace.')
@@ -136,8 +139,8 @@ function DriverWorkspace() {
       const ride = action === 'start' ? await startDriverRide(rideId) : await completeDriverRide(rideId)
       setRides((previous) => ({ ...previous, [ride.id]: ride }))
       if (action === 'complete') {
-        setCompletedRide(ride)
-        setFinalFare('')
+        setPendingFares((previous) => ({ ...previous, [ride.id]: ride }))
+        setFareInputs((previous) => ({ ...previous, [ride.id]: '' }))
       }
       await load(true)
     } catch (rideError) {
@@ -147,20 +150,28 @@ function DriverWorkspace() {
     }
   }
 
-  async function submitFinalFare(event) {
+  async function submitFinalFare(event, rideId) {
     event.preventDefault()
-    const amount = Number(finalFare)
+    const amount = Number(fareInputs[rideId])
     if (!Number.isFinite(amount) || amount <= 0) {
       setError('Enter a final fare greater than GHS 0.00.')
       return
     }
-    setBusy('fare')
+    setBusy(`fare-${rideId}`)
     setError('')
     try {
-      const ride = await finalizeDriverRideFare(completedRide.id, Math.round(amount * 100))
-      setCompletedRide(ride)
+      const ride = await finalizeDriverRideFare(rideId, Math.round(amount * 100))
       setRides((previous) => ({ ...previous, [ride.id]: ride }))
-      setFinalFare('')
+      setPendingFares((previous) => {
+        const next = { ...previous }
+        delete next[ride.id]
+        return next
+      })
+      setFareInputs((previous) => {
+        const next = { ...previous }
+        delete next[ride.id]
+        return next
+      })
     } catch (fareError) {
       setError(fareError.message || 'Could not record the final fare.')
     } finally {
@@ -197,18 +208,16 @@ function DriverWorkspace() {
         {!isApproved && <ApprovalNotice status={profile?.approval_status} />}
         {error && <Alert message={error} />}
 
-        {completedRide && <section className="mb-6 rounded-3xl border border-emerald-300/20 bg-emerald-300/10 p-5 shadow-2xl shadow-black/20 sm:p-6" aria-labelledby="fare-heading">
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-200">Ride completed</p>
-          <h2 id="fare-heading" className="mt-2 text-xl font-bold">Record the final fare</h2>
-          {completedRide.final_fare_pesewas ? <p className="mt-2 text-sm text-emerald-100">Fare recorded: GHS {(completedRide.final_fare_pesewas / 100).toFixed(2)}. Passenger obligations have been created.</p> : <>
-            <p className="mt-2 text-sm text-neutral-300">Enter the amount shown on the trip meter. Ride Split will split it equally among confirmed passengers.</p>
-            <form onSubmit={submitFinalFare} className="mt-4 flex flex-col gap-3 sm:flex-row">
-              <label className="sr-only" htmlFor="final-fare">Final fare in Ghana cedi</label>
-              <div className="flex min-h-12 flex-1 items-center rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-neutral-400"><span className="mr-2">GHS</span><input id="final-fare" name="final-fare" type="number" min="0.01" step="0.01" inputMode="decimal" value={finalFare} onChange={(event) => setFinalFare(event.target.value)} placeholder="0.00" className="min-w-0 flex-1 bg-transparent text-white outline-none placeholder:text-neutral-600" /></div>
-              <button type="submit" disabled={busy === 'fare'} className="min-h-12 rounded-xl bg-lime-200 px-5 text-sm font-bold text-neutral-950 hover:bg-lime-300 disabled:cursor-wait disabled:opacity-60">{busy === 'fare' ? 'Saving…' : 'Save fare'}</button>
-            </form>
-          </>}
-        </section>}
+        {Object.values(pendingFares).map((ride) => <section key={ride.id} className="mb-6 rounded-3xl border border-emerald-300/20 bg-emerald-300/10 p-5 shadow-2xl shadow-black/20 sm:p-6" aria-labelledby={`fare-heading-${ride.id}`}>
+          <p className="text-xs font-bold uppercase tracking-wider text-emerald-200">Ride #{ride.id} completed</p>
+          <h2 id={`fare-heading-${ride.id}`} className="mt-2 text-xl font-bold">Record the final fare</h2>
+          <p className="mt-2 text-sm text-neutral-300">Enter the amount shown on the trip meter. Ride Split will split it equally among confirmed passengers.</p>
+          <form onSubmit={(event) => submitFinalFare(event, ride.id)} className="mt-4 flex flex-col gap-3 sm:flex-row">
+            <label className="sr-only" htmlFor={`final-fare-${ride.id}`}>Final fare in Ghana cedi</label>
+            <div className="flex min-h-12 flex-1 items-center rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-neutral-400"><span className="mr-2">GHS</span><input id={`final-fare-${ride.id}`} name={`final-fare-${ride.id}`} type="number" min="0.01" step="0.01" inputMode="decimal" value={fareInputs[ride.id] ?? ''} onChange={(event) => setFareInputs((previous) => ({ ...previous, [ride.id]: event.target.value }))} placeholder="0.00" className="min-w-0 flex-1 bg-transparent text-white outline-none placeholder:text-neutral-600" /></div>
+            <button type="submit" disabled={busy === `fare-${ride.id}`} className="min-h-12 rounded-xl bg-lime-200 px-5 text-sm font-bold text-neutral-950 hover:bg-lime-300 disabled:cursor-wait disabled:opacity-60">{busy === `fare-${ride.id}` ? 'Saving…' : 'Save fare'}</button>
+          </form>
+        </section>)}
 
         <div className="mb-6 grid gap-4 sm:grid-cols-3">
           <Stat icon={Radio} label="Availability" value={profile?.status === ONLINE ? 'Online' : profile?.status === 'BUSY' ? 'On a ride' : 'Offline'} tone={profile?.status === ONLINE ? 'lime' : 'neutral'} />
