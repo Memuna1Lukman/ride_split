@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { CheckCircle2, Circle, Clock3, MapPin, Search, UserPlus, Users } from 'lucide-react'
+import { CheckCircle2, Circle, Clock3, MapPin, Search, UserPlus, Users, XCircle } from 'lucide-react'
 import Header from '../components/layout/Header'
 import InviteModal from '../components/split/InviteModal'
 import Spinner from '../components/ui/Spinner'
@@ -21,6 +21,7 @@ export default function RideDetailsPage() {
   const [error, setError] = useState('')
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
   const [isMatching, setIsMatching] = useState(false)
+  const [matchingRequested, setMatchingRequested] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
   const userId = user?.id
 
@@ -36,6 +37,7 @@ export default function RideDetailsPage() {
         setRide(nextRide)
         setParticipants(nextParticipants)
         setInvitations(nextInvitations)
+        if (nextRide.status === 'READY_FOR_MATCHING' || nextRide.status === 'MATCHING') setMatchingRequested(true)
         setError('')
       } catch (loadError) {
         if (isCurrent) setError(loadError.message)
@@ -44,9 +46,13 @@ export default function RideDetailsPage() {
       }
     }
     loadRide(true)
-    const timer = window.setInterval(() => loadRide(false), 5000)
-    return () => { isCurrent = false }
-  }, [rideId, reloadToken, userId])
+    const terminalStatuses = ['COMPLETED', 'CANCELLED', 'EXPIRED']
+    const timer = terminalStatuses.includes(ride?.status) ? null : window.setInterval(() => loadRide(false), 5000)
+    return () => {
+      isCurrent = false
+      if (timer) window.clearInterval(timer)
+    }
+  }, [rideId, reloadToken, userId, ride?.status])
 
   function retryLoad() {
     setIsLoading(true)
@@ -56,14 +62,17 @@ export default function RideDetailsPage() {
   const isCreator = ride?.creator_id === user?.id
   const rideIsOpen = ride?.status === 'GATHERING_PASSENGERS'
   const isFull = participants.length >= (ride?.capacity ?? 0)
-  const canStartMatching = isCreator && rideIsOpen && participants.length > 0
+  const currentParticipant = participants.find((participant) => participant.user_id === user?.id)
+  const canStartMatching = isCreator && (rideIsOpen || ride?.status === 'READY_FOR_MATCHING') && participants.length > 0
 
   async function findDriver() {
     if (!canStartMatching || isMatching) return
     try {
       setIsMatching(true)
       setError('')
-      await beginMatching(ride.id)
+      const offer = await beginMatching(ride.id)
+      setMatchingRequested(true)
+      if (!offer) setError('No nearby approved driver is available yet. We’ll keep this ride ready while you try again.')
       setReloadToken((current) => current + 1)
     } catch (matchingError) {
       setError(matchingError.message)
@@ -101,7 +110,7 @@ export default function RideDetailsPage() {
         {ride.status === 'COMPLETED' && <section className="mt-6 rounded-3xl border border-emerald-300/20 bg-emerald-300/10 p-5 sm:p-6" role="status">
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-200">Trip completed</p>
           <h2 className="mt-2 text-xl font-bold">Thanks for riding with Ride Split</h2>
-          {ride.final_fare_pesewas == null ? <p className="mt-2 text-sm text-neutral-300">Your final fare is being recorded. Your fare status will update here shortly.</p> : <p className="mt-2 text-sm text-neutral-300">Final fare: <strong className="text-white">GHS {(ride.final_fare_pesewas / 100).toFixed(2)}</strong>. Your payment obligation is pending.</p>}
+          {ride.final_fare_pesewas == null ? <p className="mt-2 text-sm text-neutral-300">Your final fare is being recorded. Your fare status will update here shortly.</p> : <p className="mt-2 text-sm text-neutral-300">Final fare: <strong className="text-white">{ride.currency} {(ride.final_fare_pesewas / 100).toFixed(2)}</strong>. {currentParticipant ? 'Your payment obligation is pending.' : 'Passenger payment obligations are pending.'}</p>}
         </section>}
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -124,8 +133,9 @@ export default function RideDetailsPage() {
             <h2 className="text-lg font-bold">Passengers</h2>
             <p className="mt-2 text-sm leading-6 text-neutral-400">Only confirmed passengers will be included when the fare is split.</p>
             {isCreator && <button type="button" disabled={!rideIsOpen || isFull} onClick={() => setIsInviteModalOpen(true)} className="mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-lime-200 px-4 text-sm font-bold text-neutral-950 transition hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-50"><UserPlus className="size-4" aria-hidden="true" />{isFull ? 'Ride is full' : 'Invite passengers'}</button>}
-            {isCreator && rideIsOpen && <button type="button" disabled={!canStartMatching || isMatching} onClick={findDriver} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-lime-200/40 px-4 text-sm font-bold text-lime-100 transition hover:bg-lime-200/10 disabled:cursor-not-allowed disabled:opacity-50"><Search className="size-4" aria-hidden="true" />{isMatching ? 'Finding a driver…' : participants.length === 1 ? 'Find a driver' : 'Find a driver for the group'}</button>}
-            {ride.status === 'READY_FOR_MATCHING' || ride.status === 'MATCHING' ? <div className="mt-5 flex items-start gap-3 rounded-2xl border border-sky-300/20 bg-sky-300/10 p-4 text-sm text-sky-100"><Spinner label="Searching for a driver" /><span><strong className="block">Searching for a driver</strong><span className="mt-1 block text-sky-100/75">We’ll update this page when a driver accepts.</span></span></div> : null}
+            {isCreator && (rideIsOpen || ride.status === 'READY_FOR_MATCHING') && <button type="button" disabled={!canStartMatching || isMatching} onClick={findDriver} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-lime-200/40 px-4 text-sm font-bold text-lime-100 transition hover:bg-lime-200/10 disabled:cursor-not-allowed disabled:opacity-50"><Search className="size-4" aria-hidden="true" />{isMatching ? 'Finding a driver…' : ride.status === 'READY_FOR_MATCHING' ? 'Try matching again' : participants.length === 1 ? 'Find a driver' : 'Find a driver for the group'}</button>}
+            {ride.status === 'MATCHING' ? <div className="mt-5 flex items-start gap-3 rounded-2xl border border-sky-300/20 bg-sky-300/10 p-4 text-sm text-sky-100"><Spinner label="Searching for a driver" /><span><strong className="block">Searching for a driver</strong><span className="mt-1 block text-sky-100/75">We’ll update this page when a driver accepts.</span></span></div> : null}
+            {ride.status === 'READY_FOR_MATCHING' && matchingRequested ? <div className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/10 p-4 text-sm text-amber-100" role="status"><XCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span><strong className="block">No driver found yet</strong><span className="mt-1 block text-amber-100/75">There is no nearby approved driver available. Try matching again when a driver comes online.</span></span></div> : null}
             {!isCreator && <Link to="/invitations" className="mt-5 flex min-h-11 items-center justify-center rounded-xl border border-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/5">View invitations</Link>}
             {isCreator && <div className="mt-6 border-t border-white/10 pt-5"><h3 className="text-sm font-bold">Invitations</h3><div className="mt-3 space-y-3">{invitations.length === 0 ? <p className="text-sm text-neutral-500">No invitations sent yet.</p> : invitations.map((invitation) => <div key={invitation.id} className="flex items-center justify-between gap-3 text-sm"><span className="text-neutral-300">Passenger #{invitation.invitee_id}</span><span className="capitalize text-neutral-500">{readableStatus(invitation.status)}</span></div>)}</div></div>}
           </aside>

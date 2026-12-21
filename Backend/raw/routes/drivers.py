@@ -122,6 +122,25 @@ def my_active_rides(
     )
 
 
+@router.get("/me/fare-pending", response_model=List[schemas.RideOut])
+def my_pending_fares(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(oauth.get_current_user),
+):
+    """Return completed rides assigned to this driver that still need a fare."""
+    driver_matching_service.require_driver_profile(current_user, db)
+    return (
+        db.query(models.Ride)
+        .filter(
+            models.Ride.driver_id == current_user.id,
+            models.Ride.status == models.RideStatus.completed,
+            models.Ride.final_fare_pesewas.is_(None),
+        )
+        .order_by(models.Ride.completed_at.desc())
+        .all()
+    )
+
+
 @router.post("/offers/{offer_id}/respond", response_model=schemas.DriverOfferOut)
 def respond_to_driver_offer(
     offer_id: int,

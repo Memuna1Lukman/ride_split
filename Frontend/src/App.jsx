@@ -9,6 +9,7 @@ import InvitationsPage from "./pages/InvitationsPage";
 import { AuthProvider } from "./features/auth/AuthContext";
 import ProtectedRoute from "./features/auth/ProtectedRoute";
 import DriverModePage from "./pages/DriverModePage";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
 
 function App() {
   return (
@@ -23,6 +24,7 @@ function App() {
           <Route path="/invitations" element={<ProtectedRoute><InvitationsPage /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
           <Route path="/drive" element={<ProtectedRoute><DriverModePage /></ProtectedRoute>} />
+          <Route path="/admin" element={<ProtectedRoute><AdminDashboardPage /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>

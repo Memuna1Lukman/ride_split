@@ -133,6 +133,10 @@ class DriverProfileOut(APIModel):
     version: int
 
 
+class DriverApplicantOut(DriverProfileOut):
+    user: UserOut
+
+
 class RideCreate(BaseModel):
     pickup_location: Location
     dropoff_location: Location

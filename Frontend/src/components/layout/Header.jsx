@@ -2,11 +2,13 @@ import { useState } from 'react'
 import logo from '../../assets/white.png';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Menu, UserRound, X } from 'lucide-react';
+import { useAuth } from '../../features/auth/AuthContext';
 
 export default function Header({prop1="",prop2="",prop3="",prop4="",prop5="",prop6="", variant="top"}) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
+  const { user } = useAuth()
   const navItems = [
     { label: prop1 || 'City Ride', href: '/request-ride' },
     { label: prop2 || 'My invitations', href: '/invitations' },
@@ -14,6 +16,7 @@ export default function Header({prop1="",prop2="",prop3="",prop4="",prop5="",pro
     { label: prop4 || 'Safety', href: '#safety' },
     { label: prop5 || 'Driver mode', href: '/drive' },
   ];
+  if (user?.role === 'ADMIN') navItems.unshift({ label: 'Admin dashboard', href: '/admin' });
   const routeHref = location.pathname.startsWith('/rides/') ? '/request-ride' : location.pathname;
   const currentRouteHref = navItems.find((item) => item.href === routeHref)?.href;
   const selectedHashHref = location.hash;
