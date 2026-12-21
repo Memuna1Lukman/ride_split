@@ -35,6 +35,10 @@ export function getRide(rideId) {
   return request(`/rides/${rideId}`)
 }
 
+export function beginMatching(rideId) {
+  return request(`/rides/${rideId}/begin-matching`, { method: 'POST' })
+}
+
 export function getParticipants(rideId) {
   return request(`/rides/${rideId}/participants`)
 }

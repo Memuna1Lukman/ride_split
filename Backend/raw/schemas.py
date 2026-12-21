@@ -238,10 +238,16 @@ class DriverOfferOut(APIModel):
     currency: Optional[str] = None
 
 
+class RideDriverOut(APIModel):
+    id: int
+    full_name: str
+
+
 class RideOut(APIModel):
     id: int
     creator_id: int
     driver_id: Optional[int] = None
+    driver: Optional[RideDriverOut] = None
     pickup_label: Optional[str] = None
     dropoff_label: Optional[str] = None
     capacity: int

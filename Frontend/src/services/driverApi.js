@@ -16,4 +16,10 @@ export function updateDriverLocation(latitude, longitude) { return request('/dri
 export function respondToDriverOffer(offerId, status) { return request(`/drivers/offers/${offerId}/respond`, { method: 'POST', body: JSON.stringify({ status }) }) }
 export function startDriverRide(rideId) { return request(`/drivers/rides/${rideId}/start`, { method: 'POST' }) }
 export function completeDriverRide(rideId) { return request(`/drivers/rides/${rideId}/complete`, { method: 'POST' }) }
+export function finalizeDriverRideFare(rideId, finalFarePesewas) {
+  return request(`/rides/${rideId}/fare`, {
+    method: 'POST',
+    body: JSON.stringify({ final_fare_pesewas: finalFarePesewas, currency: 'GHS' }),
+  })
+}
 export { getRide }
