@@ -11,8 +11,8 @@ export default function Footer() {
         
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-neutral-400">
           <section className="flex flex-col gap-3">
-              <h2 className="font-bold text-white text-sm">Company</h2>
-              <ul className="flex flex-col gap-2 text-xs font-medium">
+              <h2 className="font-bold text-white text-base">Company</h2>
+              <ul className="flex flex-col gap-2 text-sm font-medium">
                   <li className="hover:text-white cursor-pointer transition-colors">About Us</li>
                   <li className="hover:text-white cursor-pointer transition-colors">Our Offering</li>
                   <li className="hover:text-white cursor-pointer transition-colors">Newsroom</li>
@@ -23,8 +23,8 @@ export default function Footer() {
           </section>
 
           <section className="flex flex-col gap-3">
-              <h2 className="font-bold text-white text-sm">Product</h2>
-              <ul className="flex flex-col gap-2 text-xs font-medium">
+              <h2 className="font-bold text-white text-base">Product</h2>
+              <ul className="flex flex-col gap-2 text-sm font-medium">
                   <li className="hover:text-white cursor-pointer transition-colors">Ride</li>
                   <li className="hover:text-white cursor-pointer transition-colors">Drive</li>
                   <li className="hover:text-white cursor-pointer transition-colors">Eat</li>
@@ -35,16 +35,16 @@ export default function Footer() {
           </section>
 
           <section className="flex flex-col gap-3">
-              <h2 className="font-bold text-white text-sm">Global Citizenship</h2>
-              <ul className="flex flex-col gap-2 text-xs font-medium">
+              <h2 className="font-bold text-white text-base">Global Citizenship</h2>
+              <ul className="flex flex-col gap-2 text-sm font-medium">
                   <li className="hover:text-white cursor-pointer transition-colors">Safety</li>
                   <li className="hover:text-white cursor-pointer transition-colors">Sustainability</li>
               </ul>
           </section>
 
           <section className="flex flex-col gap-3">
-              <h2 className="font-bold text-white text-sm">Travel</h2>
-              <ul className="flex flex-col gap-2 text-xs font-medium">
+              <h2 className="font-bold text-white text-base">Travel</h2>
+              <ul className="flex flex-col gap-2 text-sm font-medium">
                   <li className="hover:text-white cursor-pointer transition-colors">Reserve</li>
                   <li className="hover:text-white cursor-pointer transition-colors">Airports</li>
                   <li className="hover:text-white cursor-pointer transition-colors">Hostels</li>

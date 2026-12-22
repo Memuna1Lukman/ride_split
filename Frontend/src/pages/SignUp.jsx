@@ -20,7 +20,6 @@ export default function SignUp() {
     lastName: '',
     email: '',
     phone: '',
-    cityName: '',
     vehicleType: '',
     plateNumber: '',
     capacity: '4',
@@ -193,22 +192,8 @@ export default function SignUp() {
             </div>
           </div>
 
-          {/* City & Password */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-white mb-1.5">
-                City Name
-              </label>
-              <Input
-                type="text"
-                name="cityName"
-                required
-                value={formData.cityName}
-                onChange={handleChange}
-                placeholder="San Francisco"
-              />
-            </div>
-
+          {/* Password */}
+          <div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-white mb-1.5">
                 Password

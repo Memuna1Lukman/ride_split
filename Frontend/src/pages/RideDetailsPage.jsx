@@ -4,7 +4,7 @@ import { CheckCircle2, Circle, Clock3, MapPin, Search, UserPlus, Users, XCircle 
 import Header from '../components/layout/Header'
 import InviteModal from '../components/split/InviteModal'
 import Spinner from '../components/ui/Spinner'
-import { beginMatching, getParticipants, getRide, getRideInvitations } from '../services/rideApi'
+import { beginMatching, getMyRidePayments, getParticipants, getRide, getRideInvitations, initializePayment, verifyPayment } from '../services/rideApi'
 import { useAuth } from '../features/auth/AuthContext'
 
 function readableStatus(status) {
@@ -22,6 +22,10 @@ export default function RideDetailsPage() {
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
   const [isMatching, setIsMatching] = useState(false)
   const [matchingRequested, setMatchingRequested] = useState(false)
+  const [payments, setPayments] = useState([])
+  const [paymentBusy, setPaymentBusy] = useState(false)
+  const [paymentReference] = useState(() => new URLSearchParams(window.location.search).get('payment_reference'))
+  const [paymentVerified, setPaymentVerified] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
   const userId = user?.id
 
@@ -32,11 +36,13 @@ export default function RideDetailsPage() {
         if (showLoading) setIsLoading(true)
         const nextRide = await getRide(rideId)
         const nextParticipants = await getParticipants(rideId)
+        const nextPayments = await getMyRidePayments(rideId)
         const nextInvitations = nextRide.creator_id === userId ? await getRideInvitations(rideId) : []
         if (!isCurrent) return
         setRide(nextRide)
         setParticipants(nextParticipants)
         setInvitations(nextInvitations)
+        setPayments(nextPayments)
         if (nextRide.status === 'READY_FOR_MATCHING' || nextRide.status === 'MATCHING') setMatchingRequested(true)
         setError('')
       } catch (loadError) {
@@ -53,6 +59,17 @@ export default function RideDetailsPage() {
       if (timer) window.clearInterval(timer)
     }
   }, [rideId, reloadToken, userId, ride?.status])
+
+  useEffect(() => {
+    if (!paymentReference || paymentVerified || !payments.length) return
+    verifyPayment(paymentReference)
+      .then((updatedPayment) => {
+        setPayments((current) => current.map((payment) => payment.id === updatedPayment.id ? updatedPayment : payment))
+        setPaymentVerified(true)
+        window.history.replaceState({}, document.title, window.location.pathname)
+      })
+      .catch((paymentError) => setError(paymentError.message))
+  }, [paymentReference, paymentVerified, payments])
 
   function retryLoad() {
     setIsLoading(true)
@@ -78,6 +95,32 @@ export default function RideDetailsPage() {
       setError(matchingError.message)
     } finally {
       setIsMatching(false)
+    }
+  }
+
+  async function payFare() {
+    const payment = payments[0]
+    if (!payment) return
+    try {
+      setPaymentBusy(true)
+      setError('')
+      const checkout = await initializePayment(payment.id)
+      window.location.assign(checkout.authorization_url)
+    } catch (paymentError) {
+      setError(paymentError.message)
+      setPaymentBusy(false)
+    }
+  }
+
+  async function refreshPayment(reference) {
+    try {
+      setPaymentBusy(true)
+      const updatedPayment = await verifyPayment(reference)
+      setPayments((current) => current.map((payment) => payment.id === updatedPayment.id ? updatedPayment : payment))
+    } catch (paymentError) {
+      setError(paymentError.message)
+    } finally {
+      setPaymentBusy(false)
     }
   }
 
@@ -110,7 +153,8 @@ export default function RideDetailsPage() {
         {ride.status === 'COMPLETED' && <section className="mt-6 rounded-3xl border border-emerald-300/20 bg-emerald-300/10 p-5 sm:p-6" role="status">
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-200">Trip completed</p>
           <h2 className="mt-2 text-xl font-bold">Thanks for riding with Ride Split</h2>
-          {ride.final_fare_pesewas == null ? <p className="mt-2 text-sm text-neutral-300">Your final fare is being recorded. Your fare status will update here shortly.</p> : <p className="mt-2 text-sm text-neutral-300">Final fare: <strong className="text-white">{ride.currency} {(ride.final_fare_pesewas / 100).toFixed(2)}</strong>. {currentParticipant ? 'Your payment obligation is pending.' : 'Passenger payment obligations are pending.'}</p>}
+          {ride.final_fare_pesewas == null ? <p className="mt-2 text-sm text-neutral-300">Your final fare is being recorded. Your fare status will update here shortly.</p> : <p className="mt-2 text-sm text-neutral-300">Final fare: <strong className="text-white">{ride.currency} {(ride.final_fare_pesewas / 100).toFixed(2)}</strong>.</p>}
+          {payments[0] && <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4"><p className="text-sm text-neutral-300">Your share: <strong className="text-white">{payments[0].currency} {(payments[0].amount_pesewas / 100).toFixed(2)}</strong></p><p className="mt-1 text-xs text-neutral-400">Payment status: {payments[0].status.toLowerCase()}</p>{payments[0].status !== 'SUCCEEDED' && <button type="button" disabled={paymentBusy} onClick={payFare} className="mt-3 min-h-10 rounded-xl bg-lime-200 px-4 text-sm font-bold text-neutral-950 hover:bg-lime-300 disabled:cursor-wait disabled:opacity-60">{paymentBusy ? 'Opening Paystack…' : 'Pay with Paystack'}</button>}</div>}
         </section>}
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">

@@ -2,6 +2,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
+from .notification_service import add_notification
 
 
 def ensure_fare_is_immutable(existing_fare: int | None, existing_currency: str, payload: schemas.RideFareFinalize) -> None:
@@ -79,6 +80,14 @@ def finalize_fare(
             currency=currency,
             status=models.PaymentStatus.pending,
         ))
+        add_notification(
+            db,
+            participant.user_id,
+            models.NotificationType.payment_update,
+            "Fare is ready",
+            f"Your share for ride #{ride.id} is {currency} {shares[participant.id] / 100:.2f}.",
+            ride.id,
+        )
     db.commit()
     db.refresh(ride)
     return ride

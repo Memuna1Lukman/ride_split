@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from .. import models, oauth, schemas
 from ..database import get_db
+from ..services.notification_service import add_notification
 
 
 router = APIRouter(tags=["Administration"], prefix="/admin")
@@ -45,6 +46,13 @@ def decide_driver_application(
     profile.approved_at = datetime.now(timezone.utc) if approval_status == models.DriverApprovalStatus.approved else None
     if approval_status == models.DriverApprovalStatus.rejected:
         profile.status = models.DriverStatus.offline
+    add_notification(
+        db,
+        profile.user_id,
+        models.NotificationType.driver_application,
+        "Driver application updated",
+        f"Your driver application was {approval_status.value.lower()}.",
+    )
     db.commit()
     db.refresh(profile)
     return profile

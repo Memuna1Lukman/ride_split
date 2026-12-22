@@ -80,6 +80,14 @@ class PaymentStatus(str, enum.Enum):
     refunded = "REFUNDED"
 
 
+class NotificationType(str, enum.Enum):
+    invitation = "INVITATION"
+    invitation_update = "INVITATION_UPDATE"
+    driver_application = "DRIVER_APPLICATION"
+    ride_update = "RIDE_UPDATE"
+    payment_update = "PAYMENT_UPDATE"
+
+
 # Store the actual enum values in PostgreSQL.
 def pg_enum(enum_cls, name):
     return Enum(
@@ -155,6 +163,12 @@ class User(Base):
         "RideInvitation",
         back_populates="invitee",
         foreign_keys="RideInvitation.invitee_id",
+    )
+
+    notifications = relationship(
+        "Notification",
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
 
 
@@ -749,3 +763,20 @@ class PaymentWebhookEvent(Base):
         DateTime(timezone=True),
         nullable=True,
     )
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    notification_type = Column(pg_enum(NotificationType, "notification_type"), nullable=False)
+    title = Column(String(160), nullable=False)
+    body = Column(Text, nullable=False)
+    ride_id = Column(Integer, ForeignKey("rides.id", ondelete="SET NULL"), nullable=True, index=True)
+    is_read = Column(Boolean, nullable=False, default=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    read_at = Column(DateTime(timezone=True), nullable=True)
+
+    user = relationship("User", back_populates="notifications")
+    ride = relationship("Ride")

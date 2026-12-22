@@ -1,18 +1,41 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import logo from '../../assets/white.png';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Menu, UserRound, X } from 'lucide-react';
+import { Bell, Menu, UserRound, X } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
+import { getUnreadNotificationCount } from '../../services/notificationApi';
 
 export default function Header({prop1="",prop2="",prop3="",prop4="",prop5="",prop6="", variant="top"}) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
   const { user } = useAuth()
+  const [unreadCount, setUnreadCount] = useState(0)
+  useEffect(() => {
+    if (!user) {
+      setUnreadCount(0)
+      return undefined
+    }
+
+    let isCurrent = true
+    const refreshUnreadCount = () => {
+      getUnreadNotificationCount()
+        .then((result) => {
+          if (isCurrent) setUnreadCount(result.unread_count)
+        })
+        .catch(() => {})
+    }
+    refreshUnreadCount()
+    const timer = window.setInterval(refreshUnreadCount, 15000)
+    return () => {
+      isCurrent = false
+      window.clearInterval(timer)
+    }
+  }, [user])
   const navItems = [
     { label: prop1 || 'City Ride', href: '/request-ride' },
     { label: prop2 || 'My invitations', href: '/invitations' },
-    { label: prop3 || 'Notification', href: '#notifications' },
+    { label: prop3 || 'Notifications', href: '/notifications' },
     { label: prop4 || 'Safety', href: '#safety' },
     { label: prop5 || 'Driver mode', href: '/drive' },
   ];
@@ -56,7 +79,7 @@ export default function Header({prop1="",prop2="",prop3="",prop4="",prop5="",pro
               };
 
               return href.startsWith('/')
-                ? <Link key={label} to={href} onClick={handleClick} className={className}>{label}</Link>
+                ? <Link key={label} to={href} onClick={handleClick} className={className}>{href === '/notifications' && <Bell className="mr-2 size-4" aria-hidden="true" />}{label}{href === '/notifications' && unreadCount > 0 && <span className="ml-auto rounded-full bg-lime-200 px-2 py-0.5 text-xs font-bold text-neutral-950">{unreadCount > 99 ? '99+' : unreadCount}</span>}</Link>
                 : <a key={label} href={href} onClick={handleClick} className={className}>{label}</a>;
             })}
           </nav>

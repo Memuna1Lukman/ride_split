@@ -61,3 +61,15 @@ export function respondToInvitation(invitationId, status) {
     body: JSON.stringify({ status }),
   })
 }
+
+export function getMyRidePayments(rideId) {
+  return request(`/payments/me?ride_id=${encodeURIComponent(rideId)}`)
+}
+
+export function initializePayment(paymentId) {
+  return request(`/payments/${paymentId}/initialize`, { method: 'POST' })
+}
+
+export function verifyPayment(reference) {
+  return request(`/payments/verify/${encodeURIComponent(reference)}`, { method: 'POST' })
+}

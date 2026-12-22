@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from . import ride_service
+from .notification_service import add_notification
 
 
 MATCH_RADIUS_METERS = 5_000
@@ -237,6 +238,24 @@ def respond_to_offer(offer_id: int, response: schemas.DriverOfferRespond, curren
             {models.DriverOffer.status: models.OfferStatus.expired, models.DriverOffer.responded_at: utcnow()},
             synchronize_session=False,
         )
+        participants = db.query(models.RideParticipant).filter(models.RideParticipant.ride_id == ride.id).all()
+        for participant in participants:
+            add_notification(
+                db,
+                participant.user_id,
+                models.NotificationType.ride_update,
+                "Driver assigned",
+                f"A driver accepted ride #{ride.id} and is ready for pickup.",
+                ride.id,
+            )
+        add_notification(
+            db,
+            current_user.id,
+            models.NotificationType.ride_update,
+            "Ride assigned",
+            f"You accepted ride #{ride.id}. Passenger details are ready.",
+            ride.id,
+        )
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -258,6 +277,15 @@ def start_ride(ride_id: int, current_user: models.User, db: Session):
     ride_service.ensure_ride_transition(ride.status, models.RideStatus.in_progress)
     ride.status = models.RideStatus.in_progress
     ride.started_at = utcnow()
+    for participant in db.query(models.RideParticipant).filter(models.RideParticipant.ride_id == ride.id).all():
+        add_notification(
+            db,
+            participant.user_id,
+            models.NotificationType.ride_update,
+            "Ride started",
+            f"Ride #{ride.id} is now in progress.",
+            ride.id,
+        )
     db.commit()
     db.refresh(ride)
     return ride
@@ -276,6 +304,15 @@ def complete_ride(ride_id: int, current_user: models.User, db: Session):
     ride.status = models.RideStatus.completed
     ride.completed_at = utcnow()
     profile.status = models.DriverStatus.available
+    for participant in db.query(models.RideParticipant).filter(models.RideParticipant.ride_id == ride.id).all():
+        add_notification(
+            db,
+            participant.user_id,
+            models.NotificationType.ride_update,
+            "Ride completed",
+            f"Ride #{ride.id} has been completed. Your fare will appear here shortly.",
+            ride.id,
+        )
     db.commit()
     db.refresh(ride)
     return ride

@@ -310,3 +310,18 @@ class PaymentInitializeOut(BaseModel):
     authorization_url: str
     access_code: Optional[str] = None
     reference: str
+
+
+class NotificationOut(APIModel):
+    id: int
+    notification_type: str
+    title: str
+    body: str
+    ride_id: Optional[int] = None
+    is_read: bool
+    created_at: datetime
+    read_at: Optional[datetime] = None
+
+
+class NotificationReadOut(BaseModel):
+    unread_count: int

@@ -4,6 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from .. import models, schemas
+from .notification_service import add_notification
 
 
 def ensure_ride_capacity(participant_count: int, ride_capacity: int) -> None:
@@ -90,6 +91,14 @@ def create_invitation(
     )
     try:
         db.add(new_invitation)
+        add_notification(
+            db,
+            invitation.invitee_id,
+            models.NotificationType.invitation,
+            "New ride invitation",
+            f"{current_user.full_name} invited you to join ride #{ride.id}.",
+            ride.id,
+        )
         db.commit()
         db.refresh(new_invitation)
         return new_invitation
@@ -162,6 +171,24 @@ def respond_to_invitation(
     invitation_exist.status = response.status
     invitation_exist.responded_at = datetime.now(timezone.utc)
     try:
+        if response.status == models.InvitationStatus.accepted:
+            add_notification(
+                db,
+                invitation_exist.inviter_id,
+                models.NotificationType.invitation_update,
+                "Invitation accepted",
+                f"{current_user.full_name} accepted your invitation for ride #{ride.id}.",
+                ride.id,
+            )
+        else:
+            add_notification(
+                db,
+                invitation_exist.inviter_id,
+                models.NotificationType.invitation_update,
+                "Invitation declined",
+                f"{current_user.full_name} declined your invitation for ride #{ride.id}.",
+                ride.id,
+            )
         db.commit()
         db.refresh(invitation_exist)
         return invitation_exist

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..config import settings
+from .notification_service import add_notification
 
 
 PAYSTACK_API = "https://api.paystack.co"
@@ -92,11 +93,21 @@ def verify_payment(reference: str, payment: models.Payment, db: Session) -> mode
         .first()
     )
     if data.get("status") == "success":
+        was_succeeded = payment.status == models.PaymentStatus.succeeded
         payment.status = models.PaymentStatus.succeeded
         payment.provider = "PAYSTACK"
         payment.provider_payment_id = str(data["id"])
         payment.failure_reason = None
         payment.paid_at = datetime.now(timezone.utc)
+        if not was_succeeded:
+            add_notification(
+                db,
+                payment.participant.user_id,
+                models.NotificationType.payment_update,
+                "Payment successful",
+                f"Your payment for ride #{payment.participant.ride_id} was received.",
+                payment.participant.ride_id,
+            )
         if attempt:
             attempt.status = "SUCCEEDED"
             attempt.completed_at = datetime.now(timezone.utc)
