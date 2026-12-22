@@ -12,10 +12,7 @@ export default function Header({prop1="",prop2="",prop3="",prop4="",prop5="",pro
   const { user } = useAuth()
   const [unreadCount, setUnreadCount] = useState(0)
   useEffect(() => {
-    if (!user) {
-      setUnreadCount(0)
-      return undefined
-    }
+    if (!user) return undefined
 
     let isCurrent = true
     const refreshUnreadCount = () => {
@@ -79,7 +76,7 @@ export default function Header({prop1="",prop2="",prop3="",prop4="",prop5="",pro
               };
 
               return href.startsWith('/')
-                ? <Link key={label} to={href} onClick={handleClick} className={className}>{href === '/notifications' && <Bell className="mr-2 size-4" aria-hidden="true" />}{label}{href === '/notifications' && unreadCount > 0 && <span className="ml-auto rounded-full bg-lime-200 px-2 py-0.5 text-xs font-bold text-neutral-950">{unreadCount > 99 ? '99+' : unreadCount}</span>}</Link>
+                ? <Link key={label} to={href} onClick={handleClick} className={className}>{href === '/notifications' && <Bell className="mr-2 size-4" aria-hidden="true" />}{label}{href === '/notifications' && user && unreadCount > 0 && <span className="ml-auto rounded-full bg-lime-200 px-2 py-0.5 text-xs font-bold text-neutral-950">{unreadCount > 99 ? '99+' : unreadCount}</span>}</Link>
                 : <a key={label} href={href} onClick={handleClick} className={className}>{label}</a>;
             })}
           </nav>
