@@ -303,3 +303,10 @@ class PaymentAttemptOut(APIModel):
     failure_reason: Optional[str] = None
     created_at: datetime
     completed_at: Optional[datetime] = None
+
+
+class PaymentInitializeOut(BaseModel):
+    payment_id: int
+    authorization_url: str
+    access_code: Optional[str] = None
+    reference: str

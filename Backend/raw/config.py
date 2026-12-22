@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     login_rate_limit: int = Field(default=10, ge=1, le=100)
     login_rate_window_seconds: int = Field(default=60, ge=1, le=3600)
+    paystack_secret_key: str = ""
+    paystack_public_key: str = ""
+    paystack_webhook_secret: str = ""
+    paystack_callback_url: str = "http://localhost:8000/payments/callback"
+    frontend_url: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[1] / ".env",

@@ -4,7 +4,7 @@ import re
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
 from . import models 
-from .routes import admin, auth, user, rides, drivers
+from .routes import admin, auth, user, rides, drivers, payments
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -27,6 +27,7 @@ app.include_router(user.router)
 app.include_router(rides.router)
 app.include_router(drivers.router)
 app.include_router(admin.router)
+app.include_router(payments.router)
 
 if settings.is_production and settings.trusted_host_list:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_host_list)
